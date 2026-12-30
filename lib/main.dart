@@ -313,8 +313,194 @@ class _WorkspaceState extends State<Workspace> {
 
   bool started = false;
 
+  int slide = 0;
+  static const headlines = [
+    'Back on the road.',
+    'Flat tyre?',
+    'Battery trouble?'
+  ];
+  static const explanations = [
+    'Find a nearby tow truck and get a quote before you book.',
+    'Find a tyre technician who can come to your location.',
+    'Request a jump-start or a battery check wherever you are.',
+  ];
+
+  Widget welcome() {
+    final compact = MediaQuery.sizeOf(context).width < 720;
+    final image = Image.asset(
+        slide == 0 ? 'assets/road.png' : 'assets/repairs.png',
+        fit: BoxFit.cover,
+        alignment: const Alignment(0, .3));
+    return Stack(fit: StackFit.expand, children: [
+      AnimatedSwitcher(
+        duration: motion(context, 650),
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey(slide),
+          duration: motion(context, 2800),
+          tween: Tween(begin: 1.08, end: 1),
+          curve: Curves.easeOutCubic,
+          builder: (_, scale, child) =>
+              Transform.scale(scale: scale, child: child),
+          child: SizedBox.expand(
+              child: slide == 0
+                  ? image
+                  : ClipRect(
+                      child: LayoutBuilder(
+                          builder: (_, box) => OverflowBox(
+                                alignment: slide == 1
+                                    ? Alignment.centerLeft
+                                    : Alignment.centerRight,
+                                minWidth: box.maxWidth * 2,
+                                maxWidth: box.maxWidth * 2,
+                                child: image,
+                              )),
+                    )),
+        ),
+      ),
+      DecoratedBox(
+          decoration: BoxDecoration(
+              gradient: LinearGradient(
+        begin: compact ? Alignment.topCenter : Alignment.centerRight,
+        end: compact ? Alignment.bottomCenter : Alignment.centerLeft,
+        colors: const [Color(0x26081825), Color(0x60081825), Color(0xf5081825)],
+        stops: const [0, .45, 1],
+      ))),
+      LayoutBuilder(
+          builder: (_, box) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 24 : box.maxWidth * .075,
+                        vertical: 30),
+                    child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(children: [
+                            Icon(Icons.local_shipping_rounded,
+                                color: orange, size: 34),
+                            SizedBox(width: 10),
+                            Text('TowFinder',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 25,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -.8)),
+                          ]),
+                          SizedBox(height: compact ? 120 : 70),
+                          ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 490),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    AnimatedSwitcher(
+                                        duration: motion(context, 380),
+                                        layoutBuilder: (current, previous) =>
+                                            Stack(
+                                                alignment: Alignment.bottomLeft,
+                                                children: [
+                                                  ...previous,
+                                                  if (current != null) current
+                                                ]),
+                                        child: Column(
+                                            key: ValueKey(slide),
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(headlines[slide],
+                                                  style: TextStyle(
+                                                      fontSize:
+                                                          compact ? 42 : 64,
+                                                      color: Colors.white,
+                                                      height: 1.05,
+                                                      fontWeight:
+                                                          FontWeight.w900,
+                                                      letterSpacing: -1.8)),
+                                              const SizedBox(height: 16),
+                                              Text(explanations[slide],
+                                                  style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 18,
+                                                      height: 1.45)),
+                                            ])),
+                                    const SizedBox(height: 24),
+                                    Row(children: [
+                                      for (int i = 0; i < 3; i++)
+                                        Semantics(
+                                            selected: i == slide,
+                                            button: true,
+                                            label: headlines[i],
+                                            child: InkWell(
+                                                onTap: () =>
+                                                    setState(() => slide = i),
+                                                child: SizedBox(
+                                                    height: 44,
+                                                    width: 52,
+                                                    child: Center(
+                                                        child:
+                                                            AnimatedContainer(
+                                                      duration:
+                                                          motion(context, 280),
+                                                      width:
+                                                          i == slide ? 42 : 24,
+                                                      height: 6,
+                                                      decoration: BoxDecoration(
+                                                          color: i == slide
+                                                              ? orange
+                                                              : Colors.white54,
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(6)),
+                                                    ))))),
+                                      const SizedBox(width: 10),
+                                      IconButton(
+                                          tooltip: 'Next image',
+                                          color: Colors.white,
+                                          icon: const Icon(
+                                              Icons.arrow_forward_ios_rounded),
+                                          onPressed: () => setState(
+                                              () => slide = (slide + 1) % 3)),
+                                    ]),
+                                    const SizedBox(height: 24),
+                                    SizedBox(
+                                        width: compact ? double.infinity : 250,
+                                        child: FilledButton.icon(
+                                          style: FilledButton.styleFrom(
+                                              backgroundColor: orange,
+                                              foregroundColor: ink),
+                                          iconAlignment: IconAlignment.end,
+                                          icon: const Icon(
+                                              Icons.arrow_forward_rounded),
+                                          label: const Text('Get started',
+                                              style: TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 17)),
+                                          onPressed: () => setState(() {
+                                            started = true;
+                                            signup = false;
+                                          }),
+                                        )),
+                                  ])),
+                          const SizedBox(height: 30),
+                          const Row(children: [
+                            Icon(Icons.location_on_rounded,
+                                color: orange, size: 20),
+                            SizedBox(width: 6),
+                            Text('Sri Lanka',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold))
+                          ]),
+                        ]),
+                  ),
+                ),
+              )),
+    ]);
+  }
+
   Widget login(bool setup) {
-    final intro = !started && !setup;
+    if (!started && !setup) return welcome();
     final form =
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
@@ -327,66 +513,14 @@ class _WorkspaceState extends State<Workspace> {
                 fontWeight: FontWeight.w900,
                 letterSpacing: -.8)),
         const Spacer(),
-        if (!intro && !setup)
+        if (!setup)
           IconButton(
               tooltip: 'Welcome',
               onPressed: () => setState(() => started = false),
               icon: const Icon(Icons.arrow_back_rounded)),
       ]),
       const SizedBox(height: 28),
-      if (intro) ...[
-        const Text('Help is closer\nthan you think.',
-            style: TextStyle(
-                color: ink,
-                fontSize: 40,
-                height: 1.08,
-                letterSpacing: -1.5,
-                fontWeight: FontWeight.w900)),
-        const SizedBox(height: 16),
-        const Text(
-            'Find a tow truck or roadside mechanic near you, check the price and follow your request.',
-            style: TextStyle(
-                fontSize: 16, height: 1.55, color: Color(0xff536574))),
-        const SizedBox(height: 26),
-        SizedBox(
-            height: 48,
-            child: Stack(alignment: Alignment.center, children: [
-              const Divider(color: Color(0xffc6d7db), thickness: 2),
-              const Align(
-                  alignment: Alignment.centerRight,
-                  child:
-                      Icon(Icons.location_on_rounded, color: teal, size: 32)),
-              Padding(
-                  padding: const EdgeInsets.only(right: 36),
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: -1, end: 1),
-                    curve: Curves.easeInOutCubic,
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 1600),
-                    builder: (_, x, child) =>
-                        Align(alignment: Alignment(x, 0), child: child),
-                    child: const CircleAvatar(
-                        backgroundColor: orange,
-                        child: Icon(Icons.local_shipping_rounded, color: ink)),
-                  )),
-            ])),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-            iconAlignment: IconAlignment.end,
-            icon: const Icon(Icons.arrow_forward_rounded),
-            label: const Text('Get started'),
-            onPressed: () => setState(() {
-                  started = true;
-                  signup = false;
-                })),
-        TextButton(
-            onPressed: () => setState(() {
-                  started = true;
-                  signup = true;
-                }),
-            child: const Text('Create an account')),
-      ] else ...[
+      ...[
         Text(
             setup
                 ? 'Complete your profile'
@@ -540,12 +674,12 @@ class _WorkspaceState extends State<Workspace> {
               duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
                   : const Duration(milliseconds: 280),
-              child: KeyedSubtree(key: ValueKey((intro, signup)), child: form)),
+              child: KeyedSubtree(key: ValueKey(signup), child: form)),
         )),
       );
       if (compact)
         return Column(children: [
-          SizedBox(height: intro ? 210 : 120, child: photo),
+          SizedBox(height: 120, child: photo),
           Expanded(child: section),
         ]);
       return Row(children: [
