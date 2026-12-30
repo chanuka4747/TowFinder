@@ -1389,13 +1389,37 @@ class _DemoState extends State<Demo> {
   int stage = 0, rating = 0;
   bool providerView = false;
   static const providers = [
-    ['City Tow', 'Colombo Recovery', 'Lanka Tow'],
-    ['Roadside Garage', 'Mobile Auto Care', 'City Mechanics'],
-    ['Quick Tyres', 'Roadside Tyres', 'Tyre Rescue'],
-    ['Battery Assist', 'City Batteries', 'Jump Start Lanka']
+    [
+      'City Tow',
+      'Colombo Recovery',
+      'Lanka Tow',
+      'Metro Towing',
+      'Rapid Recovery'
+    ],
+    [
+      'Roadside Garage',
+      'Mobile Auto Care',
+      'City Mechanics',
+      'Metro Motors',
+      'Auto Rescue'
+    ],
+    [
+      'Quick Tyres',
+      'Roadside Tyres',
+      'Tyre Rescue',
+      'City Tyres',
+      'Metro Wheels'
+    ],
+    [
+      'Battery Assist',
+      'City Batteries',
+      'Jump Start Lanka',
+      'Power Assist',
+      'Battery Rescue'
+    ]
   ];
   static const prices = [4500, 2800, 1500, 2100];
-  static const distances = [2.4, 3.7, 5.1];
+  static const distances = [2.4, 3.7, 5.1, 6.2, 7.4];
   static const steps = [
     'Request assistance',
     'Accept and quote',
