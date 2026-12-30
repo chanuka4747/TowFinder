@@ -42,20 +42,21 @@ service cloud.firestore {
       function valid() {
         let p = request.resource.data;
         return p.keys().hasOnly(['name','service','available','verified','base','phone'])
-          && validText(p.name) && validText(p.phone) && validText(p.service)
+          && validText(p.name) && validText(p.phone) && validText(p['service'])
           && p.base is latlng && p.available is bool && p.verified is bool;
       }
       allow read: if mine(id) || admin() || (active() && resource.data.verified && resource.data.available);
       allow create: if mine(id) && active() && role() == 'Provider' && valid() && !request.resource.data.verified;
       allow update: if valid() && ((admin() && changes(['verified'])) ||
         (mine(id) && active() && (changes(['available']) ||
+        (changes(['available','base']) && request.resource.data.available && resource.data.verified) ||
         (!request.resource.data.verified && changes(['name','phone','base','service','verified','available'])))));
     }
     match /service_requests/{id} {
       function party(j) { return mine(j.customer) || mine(j.provider); }
       function eligible(j) {
         let p = get(/databases/$(db)/documents/service_providers/$(j.provider)).data;
-        return p.available && p.verified && p.service == j.service
+        return p.available && p.verified && p['service'] == j['service']
           && get(/databases/$(db)/documents/users/$(j.provider)).data.enabled;
       }
       allow read: if admin() || (active() && party(resource.data));
@@ -75,6 +76,13 @@ service cloud.firestore {
         || (mine(resource.data.customer) && changes(['status','updated']) && (
           (resource.data.status == 'Pending' && request.resource.data.status == 'Cancelled')
           || (resource.data.status == 'Accepted' && request.resource.data.status in ['Approved','Cancelled']))));
+      match /private/tracking {
+        function job() { return get(/databases/$(db)/documents/service_requests/$(id)).data; }
+        allow get: if active() && party(job()) && job().status in ['Accepted','Approved','On the way'];
+        allow create, update: if active() && mine(job().provider) && job().status == 'On the way'
+          && request.resource.data.keys().hasOnly(['point','updated'])
+          && request.resource.data.point is latlng && request.resource.data.updated == request.time;
+      }
       match /private/location {
         function job() { return get(/databases/$(db)/documents/service_requests/$(id)).data; }
         allow create: if active() && mine(getAfter(/databases/$(db)/documents/service_requests/$(id)).data.customer)

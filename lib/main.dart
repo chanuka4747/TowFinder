@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:js_interop';
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:web/web.dart' as web;
+import 'journey.dart';
 
 typedef Data = Map<String, dynamic>;
 typedef Doc = DocumentSnapshot<Data>;
@@ -28,10 +28,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (project.isNotEmpty) {
     await Firebase.initializeApp(
-      options: const FirebaseOptions(
-        apiKey: String.fromEnvironment('API_KEY'),
-        appId: String.fromEnvironment('APP_ID'),
-        messagingSenderId: String.fromEnvironment('SENDER_ID'),
+      options: FirebaseOptions(
+        apiKey: const String.fromEnvironment('API_KEY'),
+        appId: kIsWeb
+            ? const String.fromEnvironment('APP_ID')
+            : '1:765594826797:android:834b49d37f2a825be9e0a4',
+        messagingSenderId: const String.fromEnvironment('SENDER_ID'),
         projectId: project,
         authDomain: '$project.firebaseapp.com',
       ),
@@ -807,19 +809,10 @@ class _WorkspaceState extends State<Workspace> {
           OutlinedButton.icon(
             icon: const Icon(Icons.my_location),
             label: const Text('Use my GPS location'),
-            onPressed: () =>
-                web.window.navigator.geolocation.getCurrentPosition(
-              ((web.GeolocationPosition p) {
-                if (mounted)
-                  setState(
-                    () =>
-                        point = GeoPoint(p.coords.latitude, p.coords.longitude),
-                  );
-              }).toJS,
-              ((web.GeolocationPositionError e) => message(
-                    'Enable location access and try again.',
-                  )).toJS,
-            ),
+            onPressed: () => run(() async {
+              final location = await currentGps();
+              if (mounted) setState(() => point = location);
+            }),
           ),
           if (point != null)
             Text(
@@ -859,7 +852,9 @@ class _WorkspaceState extends State<Workspace> {
                       const Text(
                         'No verified providers available for this service.',
                       ),
-                    for (final p in nearby)
+                    if (nearby.isNotEmpty)
+                      heading('Closest available provider'),
+                    for (final p in nearby.take(1))
                       panel([
                         heading(p['name']),
                         Text(
@@ -960,9 +955,19 @@ class _WorkspaceState extends State<Workspace> {
                   Text(data['verified'] ? 'Verified' : 'Awaiting verification'),
                   SwitchListTile(
                     title: const Text('Available for requests'),
+                    subtitle: const Text(
+                        'Going online shares your current position with customers.'),
                     value: data['available'],
-                    onChanged: (value) =>
-                        run(() => doc.reference.update({'available': value})),
+                    onChanged: data['verified']
+                        ? (value) => run(() async {
+                              final position =
+                                  value ? await currentGps() : null;
+                              await doc.reference.update({
+                                'available': value,
+                                if (position != null) 'base': position
+                              });
+                            })
+                        : null,
                   ),
                 ],
                 categories(),
@@ -1054,6 +1059,9 @@ class _WorkspaceState extends State<Workspace> {
         );
     return panel([
       heading('${data['service']} • $status'),
+      if (!provider)
+        watch(records('service_providers').doc(data['provider']).snapshots(),
+            (doc) => Text(doc.data()?['name'] ?? 'Assigned provider')),
       Text('${data['vehicle']}  ·  ${data['issue']}'),
       if (data['created'] != null)
         Text(
@@ -1103,25 +1111,14 @@ class _WorkspaceState extends State<Workspace> {
             transition('Start journey', 'On the way'),
           if (provider && status == 'On the way')
             transition('Complete', 'Completed'),
-          if (provider &&
-              ['Accepted', 'Approved', 'On the way'].contains(status))
-            watch(
-              job.reference.collection('private').doc('location').snapshots(),
-              (location) {
-                final GeoPoint target = location['point'];
-                return OutlinedButton.icon(
-                  icon: const Icon(Icons.directions),
-                  label: const Text('Navigate in Google Maps'),
-                  onPressed: () => web.window.open(
-                    'https://www.google.com/maps/dir/?api=1&destination=${target.latitude},${target.longitude}',
-                    '_blank',
-                    'noopener',
-                  ),
-                );
-              },
-            ),
         ],
       ),
+      if (['Accepted', 'Approved', 'On the way'].contains(status))
+        LiveJourney(
+            key: ValueKey(job.id),
+            request: job.reference,
+            provider: provider,
+            travelling: status == 'On the way'),
       if (status == 'Completed')
         watch(records('reviews').doc(job.id).snapshots(), (review) {
           if (review.exists)
@@ -1375,6 +1372,7 @@ class Demo extends StatefulWidget {
 
 class _DemoState extends State<Demo> {
   int service = 0, stage = 0, rating = 0;
+  bool providerView = false;
   static const providers = [
     'City Tow',
     'Roadside Garage',
@@ -1384,13 +1382,15 @@ class _DemoState extends State<Demo> {
   static const prices = [4500, 2800, 1500, 2100];
   static const steps = [
     'Request assistance',
+    'Accept and quote',
     'Approve quote',
     'Start journey',
     'Complete service'
   ];
   static const statuses = [
     'Available',
-    'Quote received',
+    'Request sent',
+    'Accepted · Quote received',
     'Approved',
     'On the way',
     'Completed'
@@ -1412,73 +1412,109 @@ class _DemoState extends State<Demo> {
                     children: [
                       heading('What do you need?'),
                       const Text('Demo · Colombo, Sri Lanka'),
+                      const SizedBox(height: 12),
+                      Wrap(spacing: 10, children: [
+                        for (final isProvider in [false, true])
+                          ChoiceChip(
+                            label: Text(isProvider
+                                ? 'Provider dashboard'
+                                : 'Customer dashboard'),
+                            selected: providerView == isProvider,
+                            onSelected: (_) =>
+                                setState(() => providerView = isProvider),
+                          ),
+                      ]),
                       const SizedBox(height: 18),
-                      if (stage == 0) ...[
+                      if (stage == 0 && !providerView) ...[
                         serviceGrid(
                             defaults,
                             defaults[service],
                             (value) => setState(
                                 () => service = defaults.indexOf(value))),
                         const SizedBox(height: 24),
-                        heading('Nearby provider'),
+                        heading('Closest available provider'),
                       ],
-                      panel([
-                        Row(children: [
-                          const Icon(Icons.local_shipping_rounded,
-                              color: teal, size: 34),
-                          const SizedBox(width: 12),
-                          Expanded(child: heading(providers[service])),
-                        ]),
-                        Text('${defaults[service]}  •  2.4 km away  •  ★ 4.8'),
-                        const SizedBox(height: 20),
-                        AnimatedSwitcher(
-                            duration: motion(context, 300),
-                            child: Text(statuses[stage],
-                                key: ValueKey(stage),
-                                style: const TextStyle(
-                                    color: teal,
-                                    fontSize: 21,
-                                    fontWeight: FontWeight.w700))),
-                        if (stage > 0) ...[
-                          const SizedBox(height: 12),
-                          Text('Quotation · LKR ${prices[service]}'),
-                          const SizedBox(height: 12),
-                          TweenAnimationBuilder<double>(
-                              tween: Tween(begin: 0, end: stage / 4),
-                              duration: motion(context, 420),
-                              curve: Curves.easeOutCubic,
-                              builder: (_, value, child) =>
-                                  LinearProgressIndicator(
-                                      value: value,
-                                      minHeight: 8,
-                                      borderRadius: BorderRadius.circular(8),
-                                      color: teal,
-                                      backgroundColor:
-                                          const Color(0xffe1eeeb))),
-                        ],
-                        const SizedBox(height: 22),
-                        if (stage < 4)
-                          FilledButton(
-                              onPressed: () => setState(() => stage++),
-                              child: Text(steps[stage]))
-                        else if (rating == 0) ...[
-                          const Text('Rate your service'),
-                          Wrap(children: [
-                            for (int i = 1; i <= 5; i++)
-                              IconButton(
-                                  tooltip: '$i stars',
-                                  icon: const Icon(Icons.star_rounded,
-                                      color: orange, size: 31),
-                                  onPressed: () => setState(() => rating = i))
+                      if (providerView && stage == 0)
+                        panel([
+                          heading('Incoming jobs'),
+                          const Text(
+                              'Waiting for a request. Switch to Customer dashboard to send one.')
+                        ])
+                      else
+                        panel([
+                          Row(children: [
+                            const Icon(Icons.local_shipping_rounded,
+                                color: teal, size: 34),
+                            const SizedBox(width: 12),
+                            Expanded(child: heading(providers[service])),
                           ]),
-                        ] else
-                          Text('Your review · $rating / 5 stars'),
-                      ]),
+                          Text(
+                              '${defaults[service]}  •  2.4 km away  •  ★ 4.8'),
+                          const SizedBox(height: 20),
+                          AnimatedSwitcher(
+                              duration: motion(context, 300),
+                              child: Text(statuses[stage],
+                                  key: ValueKey(stage),
+                                  style: const TextStyle(
+                                      color: teal,
+                                      fontSize: 21,
+                                      fontWeight: FontWeight.w700))),
+                          if (stage > 0) ...[
+                            if (stage >= 2 && stage < 5)
+                              DemoJourney(
+                                  travelling: stage == 4,
+                                  provider: providerView),
+                            const SizedBox(height: 12),
+                            if (stage >= 2)
+                              Text('Quotation · LKR ${prices[service]}'),
+                            const SizedBox(height: 12),
+                            TweenAnimationBuilder<double>(
+                                tween: Tween(begin: 0, end: stage / 5),
+                                duration: motion(context, 420),
+                                curve: Curves.easeOutCubic,
+                                builder: (_, value, child) =>
+                                    LinearProgressIndicator(
+                                        value: value,
+                                        minHeight: 8,
+                                        borderRadius: BorderRadius.circular(8),
+                                        color: teal,
+                                        backgroundColor:
+                                            const Color(0xffe1eeeb))),
+                          ],
+                          const SizedBox(height: 22),
+                          if (stage < 5 &&
+                              providerView ==
+                                  [false, true, false, true, true][stage])
+                            FilledButton(
+                                onPressed: () => setState(() => stage++),
+                                child: Text(steps[stage]))
+                          else if (stage < 5)
+                            Text(providerView
+                                ? 'Waiting for customer approval'
+                                : 'Waiting for provider. Switch to Provider dashboard to continue.')
+                          else if (providerView)
+                            Text(rating == 0
+                                ? 'Waiting for customer review'
+                                : 'Customer review · $rating / 5 stars')
+                          else if (rating == 0) ...[
+                            const Text('Rate your service'),
+                            Wrap(children: [
+                              for (int i = 1; i <= 5; i++)
+                                IconButton(
+                                    tooltip: '$i stars',
+                                    icon: const Icon(Icons.star_rounded,
+                                        color: orange, size: 31),
+                                    onPressed: () => setState(() => rating = i))
+                            ]),
+                          ] else
+                            Text('Your review · $rating / 5 stars'),
+                        ]),
                       if (stage > 0)
                         TextButton(
                             onPressed: () => setState(() {
                                   stage = 0;
                                   rating = 0;
+                                  providerView = false;
                                 }),
                             child: const Text('Start another demo')),
                       TextButton(
