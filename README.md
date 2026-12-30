@@ -2,6 +2,12 @@
 
 Flutter web application for roadside assistance in Sri Lanka. Customers find verified, available providers by straight-line distance from their GPS position. Providers quote in LKR and open Google Maps directions after accepting. Customers approve the quote before the provider starts the journey.
 
+## Preview
+
+Open the [TowFinder preview](https://towfinder-ict-2022-47--preview-8fow7dbc.web.app) and select **Get started**, then **Try demo mode**. Choose a service, request assistance, approve a sample quotation, complete the journey and rate the service. The demo uses local sample data and resets when you leave. The preview channel is temporary.
+
+The sign-in screen includes **Forgot password?**. Enter the registered email address before requesting a reset link. Live accounts require Firebase Email/Password Authentication and Firestore.
+
 ## Firebase setup
 
 1. Create a Firebase project, register a web app, enable Email/Password Authentication and create the default Cloud Firestore database.

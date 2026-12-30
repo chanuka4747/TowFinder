@@ -13,3 +13,5 @@ dependencies:
   web: ^1.1.1
 flutter:
   uses-material-design: true
+  assets:
+    - assets/road.png
