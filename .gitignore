@@ -1,5 +1,6 @@
 .dart_tool/
 build/
+*.apk
 .firebase/
 firebase-debug.log
 sdk.zip

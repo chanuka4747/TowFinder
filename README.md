@@ -10,6 +10,8 @@ Signed-in customers can open **Find help → Test providers** to try five sample
 
 ## Android
 
+[Download the Android test APK](https://github.com/chanuka4747/TowFinder/releases/download/android-v1.0.0/TowFinder.apk)
+
 Use Flutter 3.50.4, Java 21 and Android SDK 36. The registered Android application ID is `lk.towfinder.towfinder`. Use the same Firebase project configuration described below, with its Android app ID in the build configuration.
 
 ```sh
