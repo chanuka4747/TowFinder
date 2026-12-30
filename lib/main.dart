@@ -10,7 +10,7 @@ import 'package:web/web.dart' as web;
 typedef Data = Map<String, dynamic>;
 typedef Doc = DocumentSnapshot<Data>;
 const ink = Color(0xff102e3c);
-const teal = Color(0xff007968);
+const teal = Color(0xff006e70);
 const orange = Color(0xffffb53c);
 const defaults = [
   'Towing',
@@ -42,7 +42,7 @@ Future<void> main() async {
       title: 'TowFinder',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: teal, primary: teal),
-        scaffoldBackgroundColor: const Color(0xfff4f8f7),
+        scaffoldBackgroundColor: const Color(0xfff2f5f7),
         inputDecorationTheme: const InputDecorationTheme(
           border: OutlineInputBorder(
               borderRadius: BorderRadius.all(Radius.circular(12))),
@@ -134,64 +134,114 @@ Widget watch<T>(Stream<T> stream, Widget Function(T) render) =>
 Widget list(Query<Data> query, Widget Function(List<Doc>) render) =>
     watch(query.snapshots(), (result) => render(result.docs));
 
+Duration motion(BuildContext context, int milliseconds) =>
+    MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Duration(milliseconds: milliseconds);
+
+Widget serviceGrid(
+    List<String> choices, String active, ValueChanged<String> select) {
+  const icons = [
+    Icons.local_shipping_rounded,
+    Icons.build_rounded,
+    Icons.tire_repair,
+    Icons.battery_charging_full_rounded
+  ];
+  return LayoutBuilder(builder: (boxContext, box) {
+    final count = box.maxWidth < 600 ? 2 : 4;
+    return Wrap(spacing: 12, runSpacing: 12, children: [
+      for (final item in choices)
+        SizedBox(
+            width: (box.maxWidth - 12 * (count - 1)) / count,
+            child: Semantics(
+                selected: item == active,
+                button: true,
+                child: AnimatedScale(
+                  duration: motion(boxContext, 230),
+                  curve: Curves.easeOutCubic,
+                  scale: item == active ? 1 : .97,
+                  child: Material(
+                    animationDuration: motion(boxContext, 250),
+                    color: item == active ? ink : const Color(0xffedf3f5),
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => select(item),
+                      child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AnimatedSlide(
+                                    duration: motion(boxContext, 260),
+                                    curve: Curves.easeOutBack,
+                                    offset: item == active
+                                        ? const Offset(0, -.1)
+                                        : Offset.zero,
+                                    child: Icon(
+                                        defaults.contains(item)
+                                            ? icons[defaults.indexOf(item)]
+                                            : Icons.handyman_outlined,
+                                        color: item == active ? orange : teal,
+                                        size: 32)),
+                                const SizedBox(height: 12),
+                                Text(item,
+                                    style: TextStyle(
+                                        color:
+                                            item == active ? Colors.white : ink,
+                                        fontWeight: FontWeight.w700)),
+                              ])),
+                    ),
+                  ),
+                ))),
+    ]);
+  });
+}
+
 class Home extends StatelessWidget {
   const Home({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          backgroundColor: ink,
-          foregroundColor: Colors.white,
-          toolbarHeight: 74,
-          title: const Row(
-            children: [
-              Icon(Icons.local_shipping_rounded, color: orange, size: 32),
-              SizedBox(width: 12),
-              Text(
-                'TowFinder',
-                style:
-                    TextStyle(fontWeight: FontWeight.w900, letterSpacing: -0.7),
-              ),
-            ],
-          ),
-          actions: [
-            if (project.isNotEmpty)
-              StreamBuilder<User?>(
-                stream: auth.authStateChanges(),
-                builder: (_, snapshot) => snapshot.data == null
-                    ? const SizedBox()
-                    : TextButton(
-                        onPressed: auth.signOut,
-                        child: const Text(
-                          'Sign out',
-                          style: TextStyle(color: Colors.white),
-                        ),
-                      ),
-              ),
-            const SizedBox(width: 12),
-          ],
-        ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1120),
-              child: project.isEmpty
-                  ? const Text(
-                      'Firebase configuration required. See README.md.')
-                  : StreamBuilder<User?>(
-                      stream: auth.authStateChanges(),
-                      builder: (_, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting)
-                          return const LinearProgressIndicator();
-                        final user = snapshot.data;
-                        return Workspace(
-                            key: ValueKey(user?.uid), uid: user?.uid);
-                      },
-                    ),
-            ),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) {
+    if (project.isEmpty)
+      return const Scaffold(
+          body: Center(
+              child: Text('Firebase configuration required. See README.md.')));
+    return StreamBuilder<User?>(
+        stream: auth.authStateChanges(),
+        builder: (_, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting)
+            return const Scaffold(
+                body: Center(child: CircularProgressIndicator()));
+          final user = snapshot.data;
+          final workspace = Workspace(key: ValueKey(user?.uid), uid: user?.uid);
+          if (user == null)
+            return Scaffold(
+                backgroundColor: Colors.white,
+                body: SafeArea(child: workspace));
+          return Scaffold(
+            appBar: AppBar(
+                backgroundColor: ink,
+                foregroundColor: Colors.white,
+                title: const Row(children: [
+                  Icon(Icons.local_shipping_rounded, color: orange),
+                  SizedBox(width: 10),
+                  Text('TowFinder')
+                ]),
+                actions: [
+                  TextButton(
+                      onPressed: auth.signOut,
+                      child: const Text('Sign out',
+                          style: TextStyle(color: Colors.white)))
+                ]),
+            body: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Center(
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1080),
+                        child: workspace))),
+          );
+        });
+  }
 }
 
 class Workspace extends StatefulWidget {
@@ -263,293 +313,245 @@ class _WorkspaceState extends State<Workspace> {
 
   bool started = false;
 
-  Widget welcome(bool compact) {
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 1600);
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: compact ? 4 : 55),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('ROADSIDE ASSISTANCE',
-            style: TextStyle(
-                color: teal,
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 2)),
-        const SizedBox(height: 16),
-        Text('Get back\non the road.',
+  Widget login(bool setup) {
+    final intro = !started && !setup;
+    final form =
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        const Icon(Icons.local_shipping_rounded, color: teal, size: 32),
+        const SizedBox(width: 10),
+        const Text('TowFinder',
             style: TextStyle(
                 color: ink,
+                fontSize: 23,
                 fontWeight: FontWeight.w900,
-                fontSize: compact ? 39 : 57,
-                height: 1.04,
-                letterSpacing: -1.8)),
-        const SizedBox(height: 18),
+                letterSpacing: -.8)),
+        const Spacer(),
+        if (!intro && !setup)
+          IconButton(
+              tooltip: 'Welcome',
+              onPressed: () => setState(() => started = false),
+              icon: const Icon(Icons.arrow_back_rounded)),
+      ]),
+      const SizedBox(height: 28),
+      if (intro) ...[
+        const Text('Help is closer\nthan you think.',
+            style: TextStyle(
+                color: ink,
+                fontSize: 40,
+                height: 1.08,
+                letterSpacing: -1.5,
+                fontWeight: FontWeight.w900)),
+        const SizedBox(height: 16),
         const Text(
-            'Find a nearby tow truck, mechanic or tyre technician. Share your location and approve the price before they set off.',
-            style:
-                TextStyle(fontSize: 17, color: Color(0xff465d65), height: 1.5)),
-        const SizedBox(height: 24),
+            'Find a tow truck or roadside mechanic near you, check the price and follow your request.',
+            style: TextStyle(
+                fontSize: 16, height: 1.55, color: Color(0xff536574))),
+        const SizedBox(height: 26),
         SizedBox(
-            height: 54,
+            height: 48,
             child: Stack(alignment: Alignment.center, children: [
-              const Divider(thickness: 2, color: Color(0xffc9d9d5)),
+              const Divider(color: Color(0xffc6d7db), thickness: 2),
               const Align(
                   alignment: Alignment.centerRight,
                   child:
-                      Icon(Icons.location_on_rounded, color: teal, size: 36)),
+                      Icon(Icons.location_on_rounded, color: teal, size: 32)),
               Padding(
-                  padding: const EdgeInsets.only(right: 40),
+                  padding: const EdgeInsets.only(right: 36),
                   child: TweenAnimationBuilder<double>(
-                    duration: duration,
                     tween: Tween(begin: -1, end: 1),
                     curve: Curves.easeInOutCubic,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 1600),
                     builder: (_, x, child) =>
                         Align(alignment: Alignment(x, 0), child: child),
-                    child: Container(
-                        padding: const EdgeInsets.all(9),
-                        decoration: const BoxDecoration(
-                            color: orange, shape: BoxShape.circle),
-                        child: const Icon(Icons.local_shipping_rounded,
-                            color: ink, size: 29)),
+                    child: const CircleAvatar(
+                        backgroundColor: orange,
+                        child: Icon(Icons.local_shipping_rounded, color: ink)),
                   )),
             ])),
         const SizedBox(height: 24),
+        FilledButton.icon(
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.arrow_forward_rounded),
+            label: const Text('Get started'),
+            onPressed: () => setState(() {
+                  started = true;
+                  signup = false;
+                })),
+        TextButton(
+            onPressed: () => setState(() {
+                  started = true;
+                  signup = true;
+                }),
+            child: const Text('Create an account')),
+      ] else ...[
+        Text(
+            setup
+                ? 'Complete your profile'
+                : signup
+                    ? 'Create your account'
+                    : 'Sign in',
+            style: const TextStyle(
+                color: ink,
+                fontSize: 32,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -1)),
+        const SizedBox(height: 22),
+        if (signup || setup) ...[
+          field(name, 'Full name'),
+          DropdownButton<String>(
+            value: role,
+            items: [
+              'Customer',
+              'Provider',
+            ].map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
+            onChanged: (r) => setState(() => role = r!),
+          ),
+        ],
+        if (!setup) ...[
+          field(email, 'Email address'),
+          field(password, 'Password', secret: true),
+          if (!signup)
+            Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => run(() async {
+                            final address = email.text.trim();
+                            if (address.isEmpty) {
+                              message('Enter your email address first.');
+                              return;
+                            }
+                            await auth.sendPasswordResetEmail(email: address);
+                            message(
+                                'Check your email for a password reset link.');
+                          }),
+                  child: const Text('Forgot password?'),
+                )),
+        ],
         SizedBox(
             width: double.infinity,
-            child: FilledButton.icon(
-              iconAlignment: IconAlignment.end,
-              icon: const Icon(Icons.arrow_forward_rounded),
-              label: const Text('Get started',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              onPressed: () => setState(() {
-                started = true;
-                signup = true;
-              }),
+            child: button(
+              setup
+                  ? 'Save profile'
+                  : signup
+                      ? 'Register'
+                      : 'Sign in',
+              () async {
+                if (!setup && !signup) {
+                  await auth.signInWithEmailAndPassword(
+                    email: email.text.trim(),
+                    password: password.text,
+                  );
+                  return;
+                }
+                if (name.text.trim().isEmpty) {
+                  message('Enter your name');
+                  return;
+                }
+                final id = setup
+                    ? uid
+                    : (await auth.createUserWithEmailAndPassword(
+                        email: email.text.trim(),
+                        password: password.text,
+                      ))
+                        .user!
+                        .uid;
+                await records('users').doc(id).set(
+                    {'name': name.text.trim(), 'role': role, 'enabled': true});
+              },
             )),
-        Center(
-            child: TextButton(
-                onPressed: () => setState(() {
-                      started = true;
-                      signup = false;
-                    }),
-                child: const Text('Already have an account? Sign in'))),
-      ]),
-    );
-  }
-
-  Widget login(bool setup) {
-    final form = panel([
-      heading(
-        setup
-            ? 'Complete your profile'
-            : signup
-                ? 'Create account'
-                : 'Welcome back',
-      ),
-      if (signup || setup) ...[
-        field(name, 'Full name'),
-        DropdownButton<String>(
-          value: role,
-          items: [
-            'Customer',
-            'Provider',
-          ].map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-          onChanged: (r) => setState(() => role = r!),
-        ),
-      ],
-      if (!setup) ...[
-        field(email, 'Email address'),
-        field(password, 'Password', secret: true),
-        if (!signup)
-          Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: busy
-                    ? null
-                    : () => run(() async {
-                          final address = email.text.trim();
-                          if (address.isEmpty) {
-                            message('Enter your email address first.');
-                            return;
-                          }
-                          await auth.sendPasswordResetEmail(email: address);
-                          message(
-                              'Check your email for a password reset link.');
-                        }),
-                child: const Text('Forgot password?'),
-              )),
-      ],
-      SizedBox(
-          width: double.infinity,
-          child: button(
-            setup
-                ? 'Save profile'
-                : signup
-                    ? 'Register'
-                    : 'Sign in',
-            () async {
-              if (!setup && !signup) {
-                await auth.signInWithEmailAndPassword(
-                  email: email.text.trim(),
-                  password: password.text,
-                );
-                return;
-              }
-              if (name.text.trim().isEmpty) {
-                message('Enter your name');
-                return;
-              }
-              final id = setup
-                  ? uid
-                  : (await auth.createUserWithEmailAndPassword(
-                      email: email.text.trim(),
-                      password: password.text,
-                    ))
-                      .user!
-                      .uid;
-              await records('users').doc(id).set(
-                  {'name': name.text.trim(), 'role': role, 'enabled': true});
-            },
+        if (!setup && !signup)
+          Center(
+              child: TextButton.icon(
+            icon: const Icon(Icons.explore_outlined),
+            label: const Text('Try demo mode'),
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute<void>(builder: (_) => const Demo())),
           )),
-      if (!setup && !signup)
-        Center(
-            child: TextButton.icon(
-          icon: const Icon(Icons.explore_outlined),
-          label: const Text('Try demo mode'),
-          onPressed: () => Navigator.push(
-              context, MaterialPageRoute<void>(builder: (_) => const Demo())),
-        )),
-      if (!setup)
-        TextButton(
-          onPressed: () => setState(() => signup = !signup),
-          child: Text(
-            signup ? 'Already registered? Sign in' : 'Create an account',
+        if (!setup)
+          TextButton(
+            onPressed: () => setState(() => signup = !signup),
+            child: Text(
+              signup ? 'Already registered? Sign in' : 'Create an account',
+            ),
           ),
-        ),
+      ]
     ]);
     return LayoutBuilder(builder: (context, constraints) {
-      final compact = constraints.maxWidth < 800;
-      final hero = ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: SizedBox(
-          height: compact ? 195 : 595,
-          child: Stack(fit: StackFit.expand, children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 1.13, end: 1),
+      final compact = constraints.maxWidth < 760;
+      final photo = Stack(fit: StackFit.expand, children: [
+        TweenAnimationBuilder<double>(
+          duration: motion(context, 2400),
+          curve: Curves.easeOutCubic,
+          tween: Tween(begin: 1.12, end: 1),
+          builder: (_, zoom, child) =>
+              Transform.scale(scale: zoom, child: child),
+          child: Image.asset('assets/road.png',
+              fit: BoxFit.cover, alignment: const Alignment(0, .25)),
+        ),
+        const DecoratedBox(
+            decoration: BoxDecoration(
+                gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x00071e2b), Color(0x12071e2b), Color(0xee071e2b)],
+          stops: [0, .54, 1],
+        ))),
+        Positioned(
+            left: compact ? 22 : 44,
+            right: 20,
+            bottom: compact ? 18 : 46,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(children: [
+                  Icon(Icons.location_on_rounded, color: orange, size: 20),
+                  SizedBox(width: 6),
+                  Text('Sri Lanka',
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w700))
+                ]),
+                if (!compact) ...[
+                  const SizedBox(height: 12),
+                  const Text('Roadside assistance',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 34,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1)),
+                  const SizedBox(height: 6),
+                  const Text('Towing   /   Mechanic   /   Tyres   /   Battery',
+                      style: TextStyle(color: Colors.white, fontSize: 15)),
+                ],
+              ],
+            )),
+      ]);
+      final section = SingleChildScrollView(
+        padding:
+            EdgeInsets.symmetric(horizontal: compact ? 24 : 40, vertical: 28),
+        child: Center(
+            child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: AnimatedSwitcher(
               duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
-                  : const Duration(milliseconds: 2200),
-              curve: Curves.easeOutCubic,
-              builder: (_, scale, child) =>
-                  Transform.scale(scale: scale, child: child),
-              child: Image.asset('assets/road.png',
-                  fit: BoxFit.cover, alignment: const Alignment(0, 0.35)),
-            ),
-            const DecoratedBox(
-                decoration: BoxDecoration(
-                    gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0xd00a2334),
-                Color(0x140a2334),
-                Color(0x200a2334),
-                Color(0xf5092232)
-              ],
-              stops: [0, .43, .65, 1],
-            ))),
-            Padding(
-                padding: EdgeInsets.all(compact ? 20 : 36),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (!compact)
-                      Text('Roadside help,\nwherever you are.',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: compact ? 26 : 43,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -1,
-                              height: 1.08)),
-                    const Spacer(),
-                    const Row(children: [
-                      Icon(Icons.location_on_rounded, color: orange, size: 22),
-                      SizedBox(width: 6),
-                      Text('Sri Lanka',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700)),
-                    ]),
-                  ],
-                )),
-          ]),
-        ),
+                  : const Duration(milliseconds: 280),
+              child: KeyedSubtree(key: ValueKey((intro, signup)), child: form)),
+        )),
       );
-      final account = !started && !setup
-          ? welcome(compact)
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              AnimatedSize(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: form),
-              const SizedBox(height: 6),
-              const Text('Explore services',
-                  style: TextStyle(
-                      color: ink, fontWeight: FontWeight.bold, fontSize: 17)),
-              const SizedBox(height: 10),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final type in defaults)
-                  ChoiceChip(
-                    label: Text(type),
-                    selected: service == type,
-                    onSelected: (_) => setState(() => service = type),
-                  ),
-              ]),
-              const SizedBox(height: 10),
-              AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 240),
-                  child: Text(
-                    switch (service) {
-                      'Towing' => 'Arrange a tow to your preferred garage.',
-                      'Mobile mechanic' =>
-                        'Get help diagnosing a breakdown at your vehicle.',
-                      'Tyre repair' =>
-                        'Find a technician to repair or replace a flat tyre.',
-                      _ => 'Request a jump-start or battery check.',
-                    },
-                    key: ValueKey(service),
-                    style: const TextStyle(color: ink, height: 1.5),
-                  )),
-            ]);
-      final section = AnimatedSwitcher(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 360),
-        child: KeyedSubtree(key: ValueKey(started || setup), child: account),
-      );
-      final content = compact
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [hero, const SizedBox(height: 16), section])
-          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(flex: 6, child: hero),
-              const SizedBox(width: 32),
-              Expanded(flex: 5, child: section),
-            ]);
-      return TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 600),
-        curve: Curves.easeOutCubic,
-        child: content,
-        builder: (_, value, child) => Opacity(
-            opacity: value,
-            child: Transform.translate(
-                offset: Offset(0, (1 - value) * 18), child: child)),
-      );
+      if (compact)
+        return Column(children: [
+          SizedBox(height: intro ? 210 : 120, child: photo),
+          Expanded(child: section),
+        ]);
+      return Row(children: [
+        Expanded(flex: 11, child: photo),
+        Expanded(flex: 9, child: section),
+      ]);
     });
   }
 
@@ -584,22 +586,14 @@ class _WorkspaceState extends State<Workspace> {
         final choices =
             docs.isEmpty ? defaults : docs.map((d) => d.id).toList();
         if (!choices.contains(service)) service = choices.first;
-        return Wrap(
-          spacing: 8,
-          children: [
-            for (final type in choices)
-              ChoiceChip(
-                label: Text(type),
-                selected: service == type,
-                onSelected: (_) => setState(() => service = type),
-              ),
-          ],
-        );
+        return serviceGrid(
+            choices, service, (value) => setState(() => service = value));
       });
   Widget search() => Column(
         children: [
           panel([
-            heading('Find roadside assistance'),
+            heading('What do you need?'),
+            const SizedBox(height: 8),
             categories(),
             const SizedBox(height: 16),
             gps(),
@@ -998,23 +992,34 @@ class _WorkspaceState extends State<Workspace> {
       final provider = doc['role'] == 'Provider';
       return watch(records('admins').doc(uid).snapshots(), (access) {
         final tabs = [
-          provider ? 'Dashboard' : 'Find help',
+          if (!provider) 'Find help',
           'Requests',
           'Profile',
           if (access.exists) 'Admin',
         ];
+        final selected = provider && page > 0 ? page - 1 : page;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            heading('Hi, ${doc['name']}'),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 10,
               children: [
                 for (int i = 0; i < tabs.length; i++)
                   ChoiceChip(
+                    avatar: Icon(
+                        switch (tabs[i]) {
+                          'Find help' => Icons.near_me_outlined,
+                          'Requests' => Icons.receipt_long_outlined,
+                          'Profile' => Icons.person_outline,
+                          _ => Icons.admin_panel_settings_outlined,
+                        },
+                        size: 19),
                     label: Text(tabs[i]),
-                    selected: page == i,
+                    selected: selected == i,
                     onSelected: (_) => setState(() {
-                      page = i;
+                      page = provider ? i + 1 : i;
                       point = null;
                       name.clear();
                       phone.clear();
@@ -1023,14 +1028,23 @@ class _WorkspaceState extends State<Workspace> {
               ],
             ),
             const SizedBox(height: 20),
-            if (page == 2)
-              profile(provider, doc.data()!)
-            else if (page == 3 && access.exists)
-              admin()
-            else if (page == 1 || provider)
-              jobs(provider)
-            else
-              search(),
+            TweenAnimationBuilder<double>(
+              key: ValueKey(page),
+              duration: motion(context, 320),
+              tween: Tween(begin: 0, end: 1),
+              curve: Curves.easeOutCubic,
+              builder: (_, t, child) => Opacity(
+                  opacity: t,
+                  child: Transform.translate(
+                      offset: Offset(0, 14 * (1 - t)), child: child)),
+              child: page == 2
+                  ? profile(provider, doc.data()!)
+                  : page == 3 && access.exists
+                      ? admin()
+                      : page == 1 || provider
+                          ? jobs(provider)
+                          : search(),
+            ),
           ],
         );
       });
@@ -1085,22 +1099,22 @@ class _DemoState extends State<Demo> {
             padding: const EdgeInsets.all(20),
             child: Center(
               child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
+                  constraints: const BoxConstraints(maxWidth: 900),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      heading('Roadside assistance'),
-                      const Text('Sample data · Colombo, Sri Lanka'),
+                      heading('What do you need?'),
+                      const Text('Demo · Colombo, Sri Lanka'),
                       const SizedBox(height: 18),
-                      if (stage == 0)
-                        Wrap(spacing: 8, children: [
-                          for (int i = 0; i < defaults.length; i++)
-                            ChoiceChip(
-                                label: Text(defaults[i]),
-                                selected: service == i,
-                                onSelected: (_) => setState(() => service = i)),
-                        ]),
-                      const SizedBox(height: 18),
+                      if (stage == 0) ...[
+                        serviceGrid(
+                            defaults,
+                            defaults[service],
+                            (value) => setState(
+                                () => service = defaults.indexOf(value))),
+                        const SizedBox(height: 24),
+                        heading('Nearby provider'),
+                      ],
                       panel([
                         Row(children: [
                           const Icon(Icons.local_shipping_rounded,
@@ -1111,7 +1125,7 @@ class _DemoState extends State<Demo> {
                         Text('${defaults[service]}  •  2.4 km away  •  ★ 4.8'),
                         const SizedBox(height: 20),
                         AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 300),
+                            duration: motion(context, 300),
                             child: Text(statuses[stage],
                                 key: ValueKey(stage),
                                 style: const TextStyle(
@@ -1122,10 +1136,18 @@ class _DemoState extends State<Demo> {
                           const SizedBox(height: 12),
                           Text('Quotation · LKR ${prices[service]}'),
                           const SizedBox(height: 12),
-                          LinearProgressIndicator(
-                              value: stage / 4,
-                              color: teal,
-                              backgroundColor: const Color(0xffe1eeeb)),
+                          TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0, end: stage / 4),
+                              duration: motion(context, 420),
+                              curve: Curves.easeOutCubic,
+                              builder: (_, value, child) =>
+                                  LinearProgressIndicator(
+                                      value: value,
+                                      minHeight: 8,
+                                      borderRadius: BorderRadius.circular(8),
+                                      color: teal,
+                                      backgroundColor:
+                                          const Color(0xffe1eeeb))),
                         ],
                         const SizedBox(height: 22),
                         if (stage < 4)
