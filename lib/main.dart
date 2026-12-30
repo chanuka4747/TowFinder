@@ -576,19 +576,84 @@ class _WorkspaceState extends State<Workspace> {
                 letterSpacing: -1)),
         const SizedBox(height: 22),
         if (signup || setup) ...[
-          field(name, 'Full name'),
-          const Text('Choose your role', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, children: [
-            for (final option in ['Customer', 'Provider'])
-              ChoiceChip(
-                avatar: Icon(option == 'Customer' ? Icons.person_outline : Icons.local_shipping_outlined),
-                label: Text(option == 'Customer' ? option : 'Service provider'),
-                selected: role == option,
-                onSelected: (_) => setState(() => role = option),
-              ),
+          const Text('How will you use TowFinder?',
+              style: TextStyle(
+                  color: ink, fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 12),
+          Row(children: [
+            for (final option in ['Customer', 'Provider']) ...[
+              if (option == 'Provider') const SizedBox(width: 12),
+              Expanded(
+                  child: Semantics(
+                      selected: role == option,
+                      button: true,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => setState(() => role = option),
+                          borderRadius: BorderRadius.circular(18),
+                          child: AnimatedContainer(
+                            duration: motion(context, 300),
+                            curve: Curves.easeOutCubic,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                                color: role == option
+                                    ? ink
+                                    : const Color(0xffedf3f5),
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                    color: role == option
+                                        ? ink
+                                        : const Color(0xffd7e2e6))),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(children: [
+                                    Icon(
+                                        option == 'Customer'
+                                            ? Icons.directions_car_rounded
+                                            : Icons.local_shipping_rounded,
+                                        color: role == option ? orange : teal,
+                                        size: 28),
+                                    const Spacer(),
+                                    AnimatedSwitcher(
+                                        duration: motion(context, 220),
+                                        child: Icon(
+                                            role == option
+                                                ? Icons.check_circle
+                                                : Icons.radio_button_unchecked,
+                                            key: ValueKey(role == option),
+                                            size: 20,
+                                            color: role == option
+                                                ? orange
+                                                : teal)),
+                                  ]),
+                                  const SizedBox(height: 14),
+                                  Text(option,
+                                      style: TextStyle(
+                                          color: role == option
+                                              ? Colors.white
+                                              : ink,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 16)),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                      option == 'Customer'
+                                          ? 'I need help'
+                                          : 'I offer services',
+                                      style: TextStyle(
+                                          color: role == option
+                                              ? Colors.white70
+                                              : ink,
+                                          fontSize: 13)),
+                                ]),
+                          ),
+                        ),
+                      ))),
+            ],
           ]),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
+          field(name, 'Full name'),
         ],
         if (!setup) ...[
           field(email, 'Email address'),
@@ -970,7 +1035,7 @@ class _WorkspaceState extends State<Workspace> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              heading('Requests and history'),
+              heading(provider ? 'Jobs and history' : 'Requests and history'),
               if (jobs.isEmpty) const Text('No requests yet.'),
               for (final job in history) jobCard(job, provider),
             ],
@@ -1173,7 +1238,7 @@ class _WorkspaceState extends State<Workspace> {
       return watch(records('admins').doc(uid).snapshots(), (access) {
         final tabs = [
           if (!provider) 'Find help',
-          'Requests',
+          provider ? 'Incoming jobs' : 'Requests',
           'Profile',
           if (access.exists) 'Admin',
         ];
@@ -1181,7 +1246,66 @@ class _WorkspaceState extends State<Workspace> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            heading('Hi, ${doc['name']}'),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  gradient: LinearGradient(
+                      colors: provider
+                          ? [ink, const Color(0xff254760)]
+                          : [
+                              const Color(0xff006667),
+                              const Color(0xff00877c)
+                            ])),
+              child: Row(children: [
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(
+                          provider
+                              ? 'Provider dashboard'
+                              : 'Customer dashboard',
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 14)),
+                      const SizedBox(height: 6),
+                      Text('Hi, ${doc['name']}',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 12),
+                      if (provider)
+                        watch(records('service_providers').doc(uid).snapshots(),
+                            (profileDoc) {
+                          final info = profileDoc.data();
+                          final ready = info?['verified'] == true;
+                          return Text(
+                              info == null
+                                  ? 'Set up your business in Profile'
+                                  : !ready
+                                      ? 'Waiting for verification'
+                                      : info['available']
+                                          ? 'Online · Accepting requests'
+                                          : 'Offline · Turn on availability in Profile',
+                              style: const TextStyle(
+                                  color: Colors.white, fontSize: 15));
+                        })
+                      else
+                        const Text('Find roadside help near you',
+                            style:
+                                TextStyle(color: Colors.white, fontSize: 15)),
+                    ])),
+                const SizedBox(width: 10),
+                Icon(
+                    provider
+                        ? Icons.local_shipping_rounded
+                        : Icons.near_me_rounded,
+                    size: 54,
+                    color: orange),
+              ]),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 10,
@@ -1191,7 +1315,9 @@ class _WorkspaceState extends State<Workspace> {
                     avatar: Icon(
                         switch (tabs[i]) {
                           'Find help' => Icons.near_me_outlined,
-                          'Requests' => Icons.receipt_long_outlined,
+                          'Requests' ||
+                          'Incoming jobs' =>
+                            Icons.receipt_long_outlined,
                           'Profile' => Icons.person_outline,
                           _ => Icons.admin_panel_settings_outlined,
                         },
