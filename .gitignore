@@ -3,6 +3,9 @@ build/
 .firebase/
 firebase-debug.log
 sdk.zip
+.tools/
+npm-tools.tgz
+towfinder-config.json
 flutter/
 flutter-releases.json
 .flutter-plugins*
