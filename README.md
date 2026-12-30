@@ -4,7 +4,7 @@ Flutter web application for roadside assistance in Sri Lanka. Customers find ver
 
 ## Preview
 
-Open the [TowFinder preview](https://towfinder-ict-2022-47--preview-8fow7dbc.web.app) and select **Get started**, then **Try demo mode**. Choose a service, request assistance, approve a sample quotation, complete the journey and rate the service. The demo uses local sample data and resets when you leave. The preview channel is temporary.
+Open the [TowFinder preview](https://towfinder-ict-2022-47--redesign-wgau8iqr.web.app) and select **Get started**, then **Try demo mode**. Choose a service, request assistance, approve a sample quotation, complete the journey and rate the service. The demo uses local sample data and resets when you leave. The preview channel is temporary.
 
 The sign-in screen includes **Forgot password?**. Enter the registered email address before requesting a reset link. Live accounts require Firebase Email/Password Authentication and Firestore.
 
