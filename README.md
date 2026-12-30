@@ -2,11 +2,22 @@
 
 Flutter web application for roadside assistance in Sri Lanka. Customers find verified, available providers by straight-line distance from their GPS position. Providers quote in LKR and open Google Maps directions after accepting. Customers approve the quote before the provider starts the journey.
 
-## Preview
+## Live app
 
-Open the [TowFinder preview](https://towfinder-ict-2022-47--redesign-wgau8iqr.web.app) and select **Get started**, then **Try demo mode**. Choose a service, request assistance, approve a sample quotation, complete the journey and rate the service. The demo uses local sample data and resets when you leave. The preview channel is temporary.
+Open [TowFinder](https://towfinder-ict-2022-47.web.app). Select **Get started**, then **Try demo mode**. Switch between the two dashboards to send a request, accept it, approve the quote, start a simulated journey and submit a review.
 
-The sign-in screen includes **Forgot password?**. Enter the registered email address before requesting a reset link. Live accounts require Firebase Email/Password Authentication and Firestore.
+Signed-in customers can open **Find help → Test providers** to try five sample providers per service. Test requests use local data and reset when you leave. Real requests use the nearest verified, available provider by their last online GPS position.
+
+## Android
+
+Use Flutter 3.50.4, Java 21 and Android SDK 36. The registered Android application ID is `lk.towfinder.towfinder`. Use the same Firebase project configuration described below, with its Android app ID in the build configuration.
+
+```sh
+flutter pub get
+flutter build apk --debug --dart-define-from-file=../towfinder-config.json
+```
+
+The APK is written to `build/app/outputs/flutter-apk/app-debug.apk`. The provider must keep the job screen open during the journey to send GPS updates. Google Maps opens the driving route. The in-app map shows the latest position and the path recorded while the screen is open.
 
 ## Firebase setup
 
