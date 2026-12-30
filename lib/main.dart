@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:js_interop';
 
@@ -314,6 +315,29 @@ class _WorkspaceState extends State<Workspace> {
   bool started = false;
 
   int slide = 0;
+  Timer? slideTimer;
+  bool paused = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    scheduleSlide();
+  }
+
+  void scheduleSlide() {
+    slideTimer?.cancel();
+    if (widget.uid != null ||
+        started ||
+        paused ||
+        MediaQuery.disableAnimationsOf(context)) return;
+    slideTimer = Timer(const Duration(seconds: 5), () => showSlide(slide + 1));
+  }
+
+  void showSlide(int index) {
+    setState(() => slide = index % headlines.length);
+    scheduleSlide();
+  }
+
   static const headlines = [
     'Back on the road.',
     'Flat tyre?',
@@ -426,14 +450,13 @@ class _WorkspaceState extends State<Workspace> {
                                             ])),
                                     const SizedBox(height: 24),
                                     Row(children: [
-                                      for (int i = 0; i < 3; i++)
+                                      for (int i = 0; i < headlines.length; i++)
                                         Semantics(
                                             selected: i == slide,
                                             button: true,
                                             label: headlines[i],
                                             child: InkWell(
-                                                onTap: () =>
-                                                    setState(() => slide = i),
+                                                onTap: () => showSlide(i),
                                                 child: SizedBox(
                                                     height: 44,
                                                     width: 52,
@@ -459,8 +482,23 @@ class _WorkspaceState extends State<Workspace> {
                                           color: Colors.white,
                                           icon: const Icon(
                                               Icons.arrow_forward_ios_rounded),
-                                          onPressed: () => setState(
-                                              () => slide = (slide + 1) % 3)),
+                                          onPressed: () =>
+                                              showSlide(slide + 1)),
+                                      if (!MediaQuery.disableAnimationsOf(
+                                          context))
+                                        IconButton(
+                                          tooltip: paused
+                                              ? 'Play slideshow'
+                                              : 'Pause slideshow',
+                                          color: Colors.white,
+                                          icon: Icon(paused
+                                              ? Icons.play_arrow_rounded
+                                              : Icons.pause_rounded),
+                                          onPressed: () {
+                                            setState(() => paused = !paused);
+                                            scheduleSlide();
+                                          },
+                                        ),
                                     ]),
                                     const SizedBox(height: 24),
                                     SizedBox(
@@ -479,6 +517,7 @@ class _WorkspaceState extends State<Workspace> {
                                           onPressed: () => setState(() {
                                             started = true;
                                             signup = false;
+                                            slideTimer?.cancel();
                                           }),
                                         )),
                                   ])),
@@ -516,7 +555,10 @@ class _WorkspaceState extends State<Workspace> {
         if (!setup)
           IconButton(
               tooltip: 'Welcome',
-              onPressed: () => setState(() => started = false),
+              onPressed: () {
+                setState(() => started = false);
+                scheduleSlide();
+              },
               icon: const Icon(Icons.arrow_back_rounded)),
       ]),
       const SizedBox(height: 28),
@@ -1187,6 +1229,7 @@ class _WorkspaceState extends State<Workspace> {
 
   @override
   void dispose() {
+    slideTimer?.cancel();
     for (final c in [email, password, name, vehicle, phone, issue]) {
       c.dispose();
     }
