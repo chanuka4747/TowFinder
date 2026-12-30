@@ -577,14 +577,18 @@ class _WorkspaceState extends State<Workspace> {
         const SizedBox(height: 22),
         if (signup || setup) ...[
           field(name, 'Full name'),
-          DropdownButton<String>(
-            value: role,
-            items: [
-              'Customer',
-              'Provider',
-            ].map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-            onChanged: (r) => setState(() => role = r!),
-          ),
+          const Text('Choose your role', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, children: [
+            for (final option in ['Customer', 'Provider'])
+              ChoiceChip(
+                avatar: Icon(option == 'Customer' ? Icons.person_outline : Icons.local_shipping_outlined),
+                label: Text(option == 'Customer' ? option : 'Service provider'),
+                selected: role == option,
+                onSelected: (_) => setState(() => role = option),
+              ),
+          ]),
+          const SizedBox(height: 16),
         ],
         if (!setup) ...[
           field(email, 'Email address'),
