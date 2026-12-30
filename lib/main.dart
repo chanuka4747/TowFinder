@@ -835,6 +835,18 @@ class _WorkspaceState extends State<Workspace> {
             categories(),
             const SizedBox(height: 16),
             gps(),
+            const Divider(height: 32),
+            OutlinedButton.icon(
+                icon: const Icon(Icons.science_outlined),
+                label: const Text('Test providers'),
+                onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                        builder: (_) => Demo(
+                            initialService: defaults.contains(service)
+                                ? defaults.indexOf(service)
+                                : 0,
+                            signedIn: true)))),
           ]),
           if (point != null)
             list(
@@ -1365,21 +1377,25 @@ class _WorkspaceState extends State<Workspace> {
 }
 
 class Demo extends StatefulWidget {
-  const Demo({super.key});
+  final int initialService;
+  final bool signedIn;
+  const Demo({super.key, this.initialService = 0, this.signedIn = false});
   @override
   State<Demo> createState() => _DemoState();
 }
 
 class _DemoState extends State<Demo> {
-  int service = 0, stage = 0, rating = 0;
+  late int service = widget.initialService;
+  int stage = 0, rating = 0;
   bool providerView = false;
   static const providers = [
-    'City Tow',
-    'Roadside Garage',
-    'Quick Tyres',
-    'Battery Assist'
+    ['City Tow', 'Colombo Recovery', 'Lanka Tow'],
+    ['Roadside Garage', 'Mobile Auto Care', 'City Mechanics'],
+    ['Quick Tyres', 'Roadside Tyres', 'Tyre Rescue'],
+    ['Battery Assist', 'City Batteries', 'Jump Start Lanka']
   ];
   static const prices = [4500, 2800, 1500, 2100];
+  static const distances = [2.4, 3.7, 5.1];
   static const steps = [
     'Request assistance',
     'Accept and quote',
@@ -1411,7 +1427,9 @@ class _DemoState extends State<Demo> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       heading('What do you need?'),
-                      const Text('Demo · Colombo, Sri Lanka'),
+                      const Text('Test providers · Colombo, Sri Lanka'),
+                      const Text(
+                          'Simulated requests and GPS. No real service will be dispatched.'),
                       const SizedBox(height: 12),
                       Wrap(spacing: 10, children: [
                         for (final isProvider in [false, true])
@@ -1446,7 +1464,7 @@ class _DemoState extends State<Demo> {
                             const Icon(Icons.local_shipping_rounded,
                                 color: teal, size: 34),
                             const SizedBox(width: 12),
-                            Expanded(child: heading(providers[service])),
+                            Expanded(child: heading(providers[service].first)),
                           ]),
                           Text(
                               '${defaults[service]}  •  2.4 km away  •  ★ 4.8'),
@@ -1486,7 +1504,18 @@ class _DemoState extends State<Demo> {
                               providerView ==
                                   [false, true, false, true, true][stage])
                             FilledButton(
-                                onPressed: () => setState(() => stage++),
+                                onPressed: () => setState(() {
+                                      stage++;
+                                      if (widget.signedIn)
+                                        providerView = [
+                                          false,
+                                          true,
+                                          false,
+                                          true,
+                                          true,
+                                          false
+                                        ][stage];
+                                    }),
                                 child: Text(steps[stage]))
                           else if (stage < 5)
                             Text(providerView
@@ -1509,6 +1538,22 @@ class _DemoState extends State<Demo> {
                           ] else
                             Text('Your review · $rating / 5 stars'),
                         ]),
+                      if (stage == 0 && !providerView) ...[
+                        heading('Other nearby providers'),
+                        for (int i = 1; i < providers[service].length; i++)
+                          panel([
+                            ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(
+                                    Icons.local_shipping_outlined,
+                                    color: teal),
+                                title: Text(providers[service][i]),
+                                subtitle: Text(
+                                    '${defaults[service]} · ${distances[i]} km away'),
+                                trailing: const Text('Available',
+                                    style: TextStyle(color: teal))),
+                          ]),
+                      ],
                       if (stage > 0)
                         TextButton(
                             onPressed: () => setState(() {
@@ -1519,7 +1564,9 @@ class _DemoState extends State<Demo> {
                             child: const Text('Start another demo')),
                       TextButton(
                           onPressed: () => Navigator.pop(context),
-                          child: const Text('Back to sign in')),
+                          child: Text(widget.signedIn
+                              ? 'Back to dashboard'
+                              : 'Back to sign in')),
                     ],
                   )),
             )),
