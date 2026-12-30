@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function mine(id) { return signed() && request.auth.uid == id; }
+    function admin() {
+      return signed() && exists(/databases/$(db)/documents/admins/$(request.auth.uid));
+    }
+    function role() {
+      return get(/databases/$(db)/documents/users/$(request.auth.uid)).data.role;
+    }
+    function changes(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function validText(value) {
+      return value is string && value.size() > 0 && value.size() <= 200;
+    }
+    match /admins/{id} {
+      allow get: if mine(id);
+    }
+    match /users/{id} {
+      allow read: if mine(id) || admin();
+      allow create: if mine(id) && request.resource.data.keys().hasOnly(['role','name','enabled'])
+        && validText(request.resource.data.name)
+        && request.resource.data.role in ['Customer','Provider'] && request.resource.data.enabled == true;
+      allow update: if (admin() && changes(['enabled']) && request.resource.data.enabled is bool)
+        || (mine(id) && changes(['name']) && validText(request.resource.data.name));
+    }
+    function active() {
+      return signed() && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.enabled;
+    }
+    match /vehicles/{id} {
+      allow read: if mine(id) || admin();
+      allow create, update: if mine(id) && active() && role() == 'Customer'
+        && request.resource.data.keys().hasOnly(['vehicle']) && validText(request.resource.data.vehicle);
+    }
+    match /categories/{id} {
+      allow read: if signed();
+      allow write: if admin();
+    }
+    match /service_providers/{id} {
+      function valid() {
+        let p = request.resource.data;
+        return p.keys().hasOnly(['name','service','available','verified','base','phone'])
+          && validText(p.name) && validText(p.phone) && validText(p.service)
+          && p.base is latlng && p.available is bool && p.verified is bool;
+      }
+      allow read: if mine(id) || admin() || (active() && resource.data.verified && resource.data.available);
+      allow create: if mine(id) && active() && role() == 'Provider' && valid() && !request.resource.data.verified;
+      allow update: if valid() && ((admin() && changes(['verified'])) ||
+        (mine(id) && active() && (changes(['available']) ||
+        (!request.resource.data.verified && changes(['name','phone','base','service','verified','available'])))));
+    }
+    match /service_requests/{id} {
+      function party(j) { return mine(j.customer) || mine(j.provider); }
+      function eligible(j) {
+        let p = get(/databases/$(db)/documents/service_providers/$(j.provider)).data;
+        return p.available && p.verified && p.service == j.service
+          && get(/databases/$(db)/documents/users/$(j.provider)).data.enabled;
+      }
+      allow read: if admin() || (active() && party(resource.data));
+      allow create: if active() && role() == 'Customer' && mine(request.resource.data.customer)
+        && request.resource.data.keys().hasOnly(['customer','provider','service','vehicle','issue','status','created','updated'])
+        && validText(request.resource.data.vehicle) && validText(request.resource.data.issue)
+        && request.resource.data.status == 'Pending' && eligible(request.resource.data)
+        && request.resource.data.created == request.time && request.resource.data.updated == request.time
+        && existsAfter(/databases/$(db)/documents/service_requests/$(id)/private/location);
+      allow update: if active() && request.resource.data.updated == request.time && (
+        (mine(resource.data.provider) && changes(['status','updated','quote']) && (
+          (resource.data.status == 'Pending' && (request.resource.data.status == 'Rejected' ||
+            (eligible(resource.data) && request.resource.data.status == 'Accepted'
+              && request.resource.data.quote is int && request.resource.data.quote > 0)))
+          || (resource.data.status == 'Approved' && request.resource.data.status == 'On the way')
+          || (resource.data.status == 'On the way' && request.resource.data.status == 'Completed')))
+        || (mine(resource.data.customer) && changes(['status','updated']) && (
+          (resource.data.status == 'Pending' && request.resource.data.status == 'Cancelled')
+          || (resource.data.status == 'Accepted' && request.resource.data.status in ['Approved','Cancelled']))));
+      match /private/location {
+        function job() { return get(/databases/$(db)/documents/service_requests/$(id)).data; }
+        allow create: if active() && mine(getAfter(/databases/$(db)/documents/service_requests/$(id)).data.customer)
+          && !exists(/databases/$(db)/documents/service_requests/$(id))
+          && request.resource.data.keys().hasOnly(['point']) && request.resource.data.point is latlng;
+        allow get: if active() && (mine(job().customer) || (mine(job().provider)
+          && job().status in ['Accepted','Approved','On the way']));
+      }
+    }
+    match /reviews/{id} {
+      function job() { return get(/databases/$(db)/documents/service_requests/$(id)).data; }
+      allow read: if active() || admin();
+      allow create: if active() && mine(job().customer) && job().status == 'Completed'
+        && request.resource.data.keys().hasOnly(['provider','stars','comment'])
+        && request.resource.data.provider == job().provider && validText(request.resource.data.comment)
+        && request.resource.data.stars in [1,2,3,4,5];
+    }
+    match /reports/{id} {
+      allow create: if active() && mine(request.resource.data.owner)
+        && request.resource.data.keys().hasOnly(['owner','issue','resolved'])
+        && validText(request.resource.data.issue) && !request.resource.data.resolved;
+      allow read: if admin() || mine(resource.data.owner);
+      allow update: if admin() && changes(['resolved']) && request.resource.data.resolved == true;
+    }
+  }
+}
