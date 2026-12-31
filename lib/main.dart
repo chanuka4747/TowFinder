@@ -83,6 +83,10 @@ Widget panel(List<Widget> children) => Container(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: const Color(0xffdce6e3)),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x0c102e3c), blurRadius: 18, offset: Offset(0, 6))
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,64 +146,234 @@ Duration motion(BuildContext context, int milliseconds) =>
         ? Duration.zero
         : Duration(milliseconds: milliseconds);
 
+const serviceIcons = [
+  Icons.local_shipping_rounded,
+  Icons.build_rounded,
+  Icons.tire_repair,
+  Icons.battery_charging_full_rounded,
+];
+
+IconData serviceIcon(String service) {
+  final index = defaults.indexOf(service);
+  return index < 0 ? Icons.person_outline : serviceIcons[index];
+}
+
 Widget serviceGrid(
     List<String> choices, String active, ValueChanged<String> select) {
-  const icons = [
-    Icons.local_shipping_rounded,
-    Icons.build_rounded,
-    Icons.tire_repair,
-    Icons.battery_charging_full_rounded
-  ];
-  return LayoutBuilder(builder: (boxContext, box) {
+  return LayoutBuilder(builder: (context, box) {
     final count = box.maxWidth < 600 ? 2 : 4;
+    final width = (box.maxWidth - 12 * (count - 1)) / count;
     return Wrap(spacing: 12, runSpacing: 12, children: [
       for (final item in choices)
-        SizedBox(
-            width: (box.maxWidth - 12 * (count - 1)) / count,
-            child: Semantics(
-                selected: item == active,
-                button: true,
-                child: AnimatedScale(
-                  duration: motion(boxContext, 230),
-                  curve: Curves.easeOutCubic,
-                  scale: item == active ? 1 : .97,
-                  child: Material(
-                    animationDuration: motion(boxContext, 250),
-                    color: item == active ? ink : const Color(0xffedf3f5),
-                    borderRadius: BorderRadius.circular(16),
+        Semantics(
+          selected: item == active,
+          button: true,
+          child: SizedBox(
+            width: width,
+            height: count == 2 ? 132 : 166,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Stack(fit: StackFit.expand, children: [
+                if (defaults.contains(item))
+                  AnimatedScale(
+                    duration: motion(context, 380),
+                    curve: Curves.easeOutCubic,
+                    scale: active == item ? 1.08 : 1,
+                    child: ClipRect(
+                        child: FittedBox(
+                            fit: BoxFit.cover,
+                            child: SizedBox(
+                                width: 768,
+                                height: 512,
+                                child: OverflowBox(
+                                  minWidth: 1536,
+                                  maxWidth: 1536,
+                                  minHeight: 1024,
+                                  maxHeight: 1024,
+                                  alignment: Alignment(
+                                      defaults.indexOf(item).isEven ? -1 : 1,
+                                      defaults.indexOf(item) < 2 ? -1 : 1),
+                                  child: Image.asset('assets/services.png',
+                                      fit: BoxFit.cover),
+                                )))),
+                  ),
+                AnimatedContainer(
+                    duration: motion(context, 220),
+                    decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        active == item
+                            ? const Color(0x55007676)
+                            : const Color(0x10071c29),
+                        active == item
+                            ? const Color(0xff006365)
+                            : const Color(0xf2092230)
+                      ],
+                    ))),
+                Material(
+                    color: Colors.transparent,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
                       onTap: () => select(item),
                       child: Padding(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(14),
                           child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AnimatedSlide(
-                                    duration: motion(boxContext, 260),
-                                    curve: Curves.easeOutBack,
-                                    offset: item == active
-                                        ? const Offset(0, -.1)
-                                        : Offset.zero,
-                                    child: Icon(
-                                        defaults.contains(item)
-                                            ? icons[defaults.indexOf(item)]
-                                            : Icons.handyman_outlined,
-                                        color: item == active ? orange : teal,
-                                        size: 32)),
-                                const SizedBox(height: 12),
-                                Text(item,
-                                    style: TextStyle(
-                                        color:
-                                            item == active ? Colors.white : ink,
-                                        fontWeight: FontWeight.w700)),
-                              ])),
-                    ),
-                  ),
-                ))),
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Align(
+                                  alignment: Alignment.topRight,
+                                  child: AnimatedSwitcher(
+                                    duration: motion(context, 220),
+                                    child: active == item
+                                        ? const CircleAvatar(
+                                            radius: 14,
+                                            backgroundColor: orange,
+                                            child: Icon(Icons.check_rounded,
+                                                size: 19, color: ink))
+                                        : const SizedBox(height: 28),
+                                  )),
+                              const Spacer(),
+                              Icon(serviceIcon(item),
+                                  size: 24,
+                                  color:
+                                      active == item ? orange : Colors.white),
+                              const SizedBox(height: 5),
+                              Text(item,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.15)),
+                            ],
+                          )),
+                    )),
+              ]),
+            ),
+          ),
+        ),
     ]);
   });
 }
+
+Widget dashboardBanner(
+        String title, String subtitle, Widget detail, bool provider) =>
+    ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(children: [
+          Positioned.fill(
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          colors: provider
+                              ? [ink, const Color(0xff275270)]
+                              : [
+                                  const Color(0xff004f57),
+                                  const Color(0xff008a83)
+                                ])))),
+          const Positioned(
+              right: -70,
+              top: -130,
+              child: Icon(Icons.route_rounded,
+                  size: 360, color: Color(0x19ffffff))),
+          Padding(
+              padding: const EdgeInsets.all(24),
+              child: Row(children: [
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(subtitle,
+                          style: const TextStyle(
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14)),
+                      const SizedBox(height: 7),
+                      Text(title,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 26,
+                              letterSpacing: -.6)),
+                      const SizedBox(height: 9),
+                      detail,
+                    ])),
+                const SizedBox(width: 12),
+                CircleAvatar(
+                    radius: 30,
+                    backgroundColor: const Color(0x22ffffff),
+                    child: Icon(
+                        provider
+                            ? Icons.local_shipping_rounded
+                            : Icons.near_me_rounded,
+                        color: orange,
+                        size: 36)),
+              ])),
+        ]));
+
+Widget requestHeader(String name, String service, String status) {
+  final complete = status == 'Completed';
+  final closed = status == 'Rejected' || status == 'Cancelled';
+  final color = closed
+      ? const Color(0xff9c3636)
+      : status == 'Pending' || status == 'Request sent'
+          ? const Color(0xff8d5001)
+          : teal;
+  return Wrap(
+      spacing: 16,
+      runSpacing: 12,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          CircleAvatar(
+              radius: 25,
+              backgroundColor: const Color(0xffe2f3f0),
+              child: Icon(serviceIcon(service), color: teal)),
+          const SizedBox(width: 12),
+          Flexible(
+              child: Text(name,
+                  style: const TextStyle(
+                      color: ink, fontWeight: FontWeight.w800, fontSize: 20))),
+        ]),
+        Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+                color: color.withValues(alpha: .09),
+                borderRadius: BorderRadius.circular(30)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(
+                  complete
+                      ? Icons.check_circle
+                      : closed
+                          ? Icons.cancel
+                          : Icons.circle,
+                  size: 13,
+                  color: color),
+              const SizedBox(width: 7),
+              Flexible(
+                  child: Text(status,
+                      style: TextStyle(
+                          color: color,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700))),
+            ])),
+      ]);
+}
+
+Widget requestProgress(BuildContext context, int stage) => Row(children: [
+      for (int i = 1; i <= 5; i++)
+        Expanded(
+            child: AnimatedContainer(
+          height: 6,
+          margin: const EdgeInsets.only(right: 4),
+          duration: motion(context, 350),
+          decoration: BoxDecoration(
+              color: stage >= i ? teal : const Color(0xffe3ecef),
+              borderRadius: BorderRadius.circular(6)),
+        )),
+    ]);
 
 class Home extends StatelessWidget {
   const Home({super.key});
@@ -833,7 +1007,10 @@ class _WorkspaceState extends State<Workspace> {
             heading('What do you need?'),
             const SizedBox(height: 8),
             categories(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
+            const Text('Your location',
+                style: TextStyle(fontWeight: FontWeight.w700, color: ink)),
+            const SizedBox(height: 10),
             gps(),
             const Divider(height: 32),
             OutlinedButton.icon(
@@ -868,7 +1045,8 @@ class _WorkspaceState extends State<Workspace> {
                       heading('Closest available provider'),
                     for (final p in nearby.take(1))
                       panel([
-                        heading(p['name']),
+                        requestHeader(p['name'], p['service'], 'Available'),
+                        const SizedBox(height: 12),
                         Text(
                           '${km(p).toStringAsFixed(1)} km away  •  ${p['phone']}',
                         ),
@@ -952,8 +1130,7 @@ class _WorkspaceState extends State<Workspace> {
       );
 
   Widget profile(bool provider, Data user) => panel([
-        heading('Profile'),
-        Text(user['name']),
+        requestHeader(user['name'], '', provider ? 'Provider' : 'Customer'),
         const SizedBox(height: 12),
         if (provider)
           watch(records('service_providers').doc(uid).snapshots(), (doc) {
@@ -1053,7 +1230,24 @@ class _WorkspaceState extends State<Workspace> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               heading(provider ? 'Jobs and history' : 'Requests and history'),
-              if (jobs.isEmpty) const Text('No requests yet.'),
+              if (jobs.isEmpty)
+                panel([
+                  Center(
+                      child: Column(children: [
+                    const CircleAvatar(
+                        radius: 34,
+                        backgroundColor: Color(0xffe2f3f0),
+                        child:
+                            Icon(Icons.inbox_outlined, size: 36, color: teal)),
+                    const SizedBox(height: 16),
+                    heading(provider ? 'No incoming jobs' : 'No requests yet'),
+                    Text(
+                        provider
+                            ? 'New requests will appear here when you are online.'
+                            : 'Choose a service in Find help to send a request.',
+                        textAlign: TextAlign.center),
+                  ])),
+                ]),
               for (final job in history) jobCard(job, provider),
             ],
           );
@@ -1070,11 +1264,22 @@ class _WorkspaceState extends State<Workspace> {
           }),
         );
     return panel([
-      heading('${data['service']} • $status'),
+      requestHeader(data['service'], data['service'], status),
+      const SizedBox(height: 16),
+      if (status != 'Cancelled' && status != 'Rejected') ...[
+        requestProgress(
+            context,
+            ['Pending', 'Accepted', 'Approved', 'On the way', 'Completed']
+                    .indexOf(status) +
+                1),
+        const SizedBox(height: 16),
+      ],
       if (!provider)
         watch(records('service_providers').doc(data['provider']).snapshots(),
             (doc) => Text(doc.data()?['name'] ?? 'Assigned provider')),
-      Text('${data['vehicle']}  ·  ${data['issue']}'),
+      const SizedBox(height: 8),
+      Text('${data['vehicle']}  ·  ${data['issue']}',
+          style: const TextStyle(fontWeight: FontWeight.w600, color: ink)),
       if (data['created'] != null)
         Text(
           (data['created'] as Timestamp)
@@ -1255,67 +1460,29 @@ class _WorkspaceState extends State<Workspace> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
-                  gradient: LinearGradient(
-                      colors: provider
-                          ? [ink, const Color(0xff254760)]
-                          : [
-                              const Color(0xff006667),
-                              const Color(0xff00877c)
-                            ])),
-              child: Row(children: [
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(
-                          provider
-                              ? 'Provider dashboard'
-                              : 'Customer dashboard',
-                          style: const TextStyle(
-                              color: Colors.white70, fontSize: 14)),
-                      const SizedBox(height: 6),
-                      Text('Hi, ${doc['name']}',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 12),
-                      if (provider)
-                        watch(records('service_providers').doc(uid).snapshots(),
-                            (profileDoc) {
-                          final info = profileDoc.data();
-                          final ready = info?['verified'] == true;
-                          return Text(
-                              info == null
-                                  ? 'Set up your business in Profile'
-                                  : !ready
-                                      ? 'Waiting for verification'
-                                      : info['available']
-                                          ? 'Online · Accepting requests'
-                                          : 'Offline · Turn on availability in Profile',
-                              style: const TextStyle(
-                                  color: Colors.white, fontSize: 15));
-                        })
-                      else
-                        const Text('Find roadside help near you',
-                            style:
-                                TextStyle(color: Colors.white, fontSize: 15)),
-                    ])),
-                const SizedBox(width: 10),
-                Icon(
-                    provider
-                        ? Icons.local_shipping_rounded
-                        : Icons.near_me_rounded,
-                    size: 54,
-                    color: orange),
-              ]),
-            ),
-            const SizedBox(height: 8),
+            dashboardBanner(
+                'Hi, ${doc['name']}',
+                provider ? 'Provider dashboard' : 'Customer dashboard',
+                provider
+                    ? watch(records('service_providers').doc(uid).snapshots(),
+                        (profileDoc) {
+                        final info = profileDoc.data();
+                        final ready = info?['verified'] == true;
+                        return Text(
+                            info == null
+                                ? 'Set up your business in Profile'
+                                : !ready
+                                    ? 'Waiting for verification'
+                                    : info['available']
+                                        ? 'Online · Accepting requests'
+                                        : 'Offline · Turn on availability in Profile',
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 15));
+                      })
+                    : const Text('Find roadside help near you',
+                        style: TextStyle(color: Colors.white, fontSize: 15)),
+                provider),
+            const SizedBox(height: 18),
             Wrap(
               spacing: 10,
               children: [
@@ -1333,6 +1500,12 @@ class _WorkspaceState extends State<Workspace> {
                         size: 19),
                     label: Text(tabs[i]),
                     selected: selected == i,
+                    selectedColor: const Color(0xffcfeae6),
+                    backgroundColor: Colors.white,
+                    showCheckmark: false,
+                    side: BorderSide.none,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     onSelected: (_) => setState(() {
                       page = provider ? i + 1 : i;
                       point = null;
@@ -1450,8 +1623,15 @@ class _DemoState extends State<Demo> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      heading('What do you need?'),
-                      const Text('Test providers · Colombo, Sri Lanka'),
+                      dashboardBanner(
+                          providerView ? 'Incoming jobs' : 'Find roadside help',
+                          providerView
+                              ? 'Provider dashboard'
+                              : 'Customer dashboard',
+                          const Text('Test providers · Colombo, Sri Lanka',
+                              style: TextStyle(color: Colors.white)),
+                          providerView),
+                      const SizedBox(height: 14),
                       const Text(
                           'Simulated requests and GPS. No real service will be dispatched.'),
                       const SizedBox(height: 12),
@@ -1468,6 +1648,7 @@ class _DemoState extends State<Demo> {
                       ]),
                       const SizedBox(height: 18),
                       if (stage == 0 && !providerView) ...[
+                        heading('What do you need?'),
                         serviceGrid(
                             defaults,
                             defaults[service],
@@ -1484,23 +1665,11 @@ class _DemoState extends State<Demo> {
                         ])
                       else
                         panel([
-                          Row(children: [
-                            const Icon(Icons.local_shipping_rounded,
-                                color: teal, size: 34),
-                            const SizedBox(width: 12),
-                            Expanded(child: heading(providers[service].first)),
-                          ]),
+                          requestHeader(providers[service].first,
+                              defaults[service], statuses[stage]),
+                          const SizedBox(height: 12),
                           Text(
                               '${defaults[service]}  •  2.4 km away  •  ★ 4.8'),
-                          const SizedBox(height: 20),
-                          AnimatedSwitcher(
-                              duration: motion(context, 300),
-                              child: Text(statuses[stage],
-                                  key: ValueKey(stage),
-                                  style: const TextStyle(
-                                      color: teal,
-                                      fontSize: 21,
-                                      fontWeight: FontWeight.w700))),
                           if (stage > 0) ...[
                             if (stage >= 2 && stage < 5)
                               DemoJourney(
@@ -1510,18 +1679,7 @@ class _DemoState extends State<Demo> {
                             if (stage >= 2)
                               Text('Quotation · LKR ${prices[service]}'),
                             const SizedBox(height: 12),
-                            TweenAnimationBuilder<double>(
-                                tween: Tween(begin: 0, end: stage / 5),
-                                duration: motion(context, 420),
-                                curve: Curves.easeOutCubic,
-                                builder: (_, value, child) =>
-                                    LinearProgressIndicator(
-                                        value: value,
-                                        minHeight: 8,
-                                        borderRadius: BorderRadius.circular(8),
-                                        color: teal,
-                                        backgroundColor:
-                                            const Color(0xffe1eeeb))),
+                            requestProgress(context, stage),
                           ],
                           const SizedBox(height: 22),
                           if (stage < 5 &&
@@ -1568,9 +1726,10 @@ class _DemoState extends State<Demo> {
                           panel([
                             ListTile(
                                 contentPadding: EdgeInsets.zero,
-                                leading: const Icon(
-                                    Icons.local_shipping_outlined,
-                                    color: teal),
+                                leading: CircleAvatar(
+                                    backgroundColor: const Color(0xffe2f3f0),
+                                    child: Icon(serviceIcon(defaults[service]),
+                                        color: teal)),
                                 title: Text(providers[service][i]),
                                 subtitle: Text(
                                     '${defaults[service]} · ${distances[i]} km away'),
