@@ -4,7 +4,7 @@ Flutter web application for roadside assistance in Sri Lanka. Customers find ver
 
 ## Live app
 
-Open [TowFinder](https://towfinder-ict-2022-47.web.app). Select **Get started**, then **Try demo mode**. Switch between the two dashboards to send a request, accept it, approve the quote, start a simulated journey and submit a review.
+Open [TowFinder on Vercel](https://towfinder.vercel.app) or [Firebase Hosting](https://towfinder-ict-2022-47.web.app). Select **Get started**, then **Try demo mode**. Switch between the two dashboards to send a request, accept it, approve the quote, start a simulated journey and submit a review.
 
 Signed-in customers can open **Find help → Test providers** to try five sample providers per service. Test requests use local data and reset when you leave. Real requests use the nearest verified, available provider by their last online GPS position.
 
